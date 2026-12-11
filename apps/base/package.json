@@ -1,0 +1,7 @@
+{
+  "name": "@cloud-dsh/app-base",
+  "private": true,
+  "dsh": {
+    "app": true
+  }
+}

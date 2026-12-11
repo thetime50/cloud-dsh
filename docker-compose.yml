@@ -1,0 +1,19 @@
+services:
+  cloud-dsh:
+    build: .
+    network_mode: host
+    environment:
+      CLOUD_DSH_HOST: 127.0.0.1
+      CLOUD_DSH_PORT: "3200"
+      CLOUD_DSH_PLAY_SITE_URL: http://127.0.0.1:3000
+      CLOUD_DSH_DSD_URL: http://127.0.0.1:3100
+      CLOUD_DSH_PLAY_SITE_ORIGIN: https://xx.yy.com
+      CLOUD_DSH_BRIDGE_TOKEN: change-me
+      CLOUD_DSH_SECRETS: /opt/cloud-dsh/data/bridge-secrets.json
+      DSH_USERS_DIR: /opt/deepseek-harness/users
+    volumes:
+      - cloud-dsh-data:/opt/cloud-dsh/data
+      - /opt/deepseek-harness/users:/opt/deepseek-harness/users
+
+volumes:
+  cloud-dsh-data:

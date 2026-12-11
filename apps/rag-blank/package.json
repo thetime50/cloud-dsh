@@ -1,0 +1,8 @@
+{
+  "name": "@cloud-dsh/app-rag-blank",
+  "private": true,
+  "dsh": {
+    "app": true,
+    "extends": "@cloud-dsh/app-base"
+  }
+}
