@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { startBridge } from '../src/bridge.ts'
+import { sites, startBridge } from '../src/bridge.ts'
 import type { UsersCtl } from '../src/usersctl.ts'
 
 type Call = string[]
@@ -39,16 +39,6 @@ test('未登录 toast 请登录后在当前窗口打开登录页；通过后种 
       }
       res.writeHead(200, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ user: { id: 'alice', username: 'bob', dsdUser } }))
-      return
-    }
-    if (req.url === '/api/auth/dsd-bind' && req.method === 'POST') {
-      const chunks: Buffer[] = []
-      req.on('data', (chunk) => chunks.push(Buffer.from(chunk)))
-      req.on('end', () => {
-        dsdUser = JSON.parse(Buffer.concat(chunks).toString('utf8')).dsdUser
-        res.writeHead(200, { 'Content-Type': 'application/json' })
-        res.end('{"ok":true}')
-      })
       return
     }
     res.writeHead(404)
@@ -90,7 +80,7 @@ test('未登录 toast 请登录后在当前窗口打开登录页；通过后种 
   const bridge = await startBridge({
     playSiteUrl: play.url,
     dsdUrl: dsd.url,
-    publicOrigin: 'http://xx.yy.com',
+    publicOrigin: sites.prod.playOrigin,
     bridgeToken: 'token',
     secretsFile: path.join(dir, 'secrets.json'),
     users,
@@ -106,11 +96,28 @@ test('未登录 toast 请登录后在当前窗口打开登录页；通过后种 
     const here = encodeURIComponent(bridge.url + '/')
     assert.match(html, new RegExp(`redirect=${here.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
     const esc = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const dev = await fetch(bridge.url, { headers: { accept: 'text/html', 'x-forwarded-proto': 'https', 'x-forwarded-host': 'dsh-d.xx.yy.com' } })
-    assert.match(await dev.text(), new RegExp(`redirect=${esc(encodeURIComponent('https://dsh-d.xx.yy.com/'))}`))
-    const prod = await fetch(bridge.url, { headers: { accept: 'text/html', 'x-forwarded-proto': 'https', 'x-forwarded-host': 'dsh.xx.yy.com' } })
-    assert.match(await prod.text(), new RegExp(`redirect=${esc(encodeURIComponent('https://dsh.xx.yy.com/'))}`))
+    const devHost = new URL(sites.dev.dshOrigin).host
+    const prodHost = new URL(sites.prod.dshOrigin).host
+    const dev = await fetch(bridge.url, { headers: { accept: 'text/html', 'x-forwarded-proto': 'https', 'x-forwarded-host': devHost } })
+    assert.match(await dev.text(), new RegExp(`redirect=${esc(encodeURIComponent(`${sites.dev.dshOrigin}/`))}`))
+    const prod = await fetch(bridge.url, { headers: { accept: 'text/html', 'x-forwarded-proto': 'https', 'x-forwarded-host': prodHost } })
+    assert.match(await prod.text(), new RegExp(`redirect=${esc(encodeURIComponent(`${sites.prod.dshOrigin}/`))}`))
     assert.equal(calls.length, 0)
+
+    const unbound = await fetch(bridge.url, { headers: { cookie: 'play_site_token=good', accept: 'text/html' } })
+    assert.equal(unbound.status, 502)
+    assert.match(await unbound.text(), /还没有 DSD 账号/)
+    assert.equal(calls.length, 0)
+
+    const created = await fetch(`${bridge.url}/bridge/users`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer token', 'content-type': 'application/json' },
+      body: JSON.stringify({ username: 'alice' }),
+    })
+    assert.equal(created.status, 200)
+    assert.equal(calls[0][0], 'add')
+    assert.equal(calls[0][1], 'alice')
+    dsdUser = 'alice'
 
     const first = await fetch(bridge.url, { headers: { cookie: 'play_site_token=good', accept: 'text/html' } })
     const page = await first.text()
@@ -120,15 +127,13 @@ test('未登录 toast 请登录后在当前窗口打开登录页；通过后种 
     assert.match(planted, /cloud_dsh=/)
     assert.match(planted, /HttpOnly/)
     assert.doesNotMatch(planted, /Domain=/)
-    assert.equal(calls[0][0], 'add')
-    assert.equal(calls[0][1], 'alice')
-    assert.equal(dsdUser, 'alice')
+    assert.equal(calls.filter((call) => call[0] === 'add').length, 1)
 
     const cookie = planted.split(';', 1)[0]
     const second = await fetch(bridge.url, { headers: { cookie, accept: 'text/html' } })
     assert.equal(second.status, 200)
     assert.equal(await second.text(), 'dsh-page')
-    assert.equal(meHits.n, 1)
+    assert.equal(meHits.n, 2)
 
     const config = await fetch(`${bridge.url}/bridge/config`, {
       method: 'POST',

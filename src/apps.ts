@@ -14,7 +14,7 @@ export function listApps(root = path.join(process.cwd(), 'apps')): AppInfo[] {
   const apps: AppInfo[] = []
   for (const name of fs.readdirSync(root)) {
     const dir = path.join(root, name)
-    const file = path.join(dir, 'app.json')
+    const file = path.join(dir, 'cd-app.json')
     if (!fs.statSync(dir).isDirectory() || !fs.existsSync(file)) continue
     const data = JSON.parse(fs.readFileSync(file, 'utf8')) as AppInfo
     if (!data.kind) continue

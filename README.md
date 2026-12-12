@@ -28,9 +28,9 @@ docker compose up -d --build
 
 ## 开发环境
 
-开发时把 `dsh-d.<主站父域>` 写进 hosts，指向本机桥接。正式环境域名是 `dsh.<主站父域>`。
+开发设备在 hosts 写入主站 `xxk.yy.com` 和子站 `dsh.xxk.yy.com`，指向本机。正式环境子站是 `dsh.xx.yy.com`。
 
-跳转主站登录时，`redirect` 用当前这次请求的地址。从 `dsh-d` 进来就传开发域名，从 `dsh` 进来就传正式域名。
+跳转主站登录时，`redirect` 用当前这次请求的地址。从 `dsh.xxk.yy.com` 进来就传开发地址，从 `dsh.xx.yy.com` 进来就传正式地址。
 
 ## 桥接
 
@@ -43,14 +43,14 @@ docker compose up -d --build
 | `CLOUD_DSH_PLAY_SITE_URL` | `http://127.0.0.1:3000` | 主站接口根地址 |
 | `CLOUD_DSH_DSD_URL` | `http://127.0.0.1:3100` | DSD 网关 |
 | `CLOUD_DSH_USERS_SH` | `dsh-users.sh` | 建号、删号、改密、写 dskey 的脚本 |
-| `CLOUD_DSH_PLAY_SITE_ORIGIN` | `http://xx.yy.com` | 浏览器打开的主站源，用来拼登录页 |
+| `CLOUD_DSH_PLAY_SITE_ORIGIN` | `https://xx.yy.com` | 浏览器打开的主站源，用来拼登录页。开发环境用 `https://xxk.yy.com` |
 | `CLOUD_DSH_BRIDGE_TOKEN` | 空 | 主站调 `/bridge/*` 时放在 `Authorization: Bearer` |
 | `CLOUD_DSH_SECRETS` | `bridge-secrets.json` | 桥接自己保存的 DSD 密码，不进页面 |
 
 进入页面时：
 
 1. 有 cloud-dsh cookie 且 DSD 网关 `GET /__gw/status` 接受，直接进入该用户的 DSH。
-2. 否则用浏览器带来的 `play_site_token` 调主站 `GET /api/auth/me`。主站要返回绑定的 DSD 用户 id；还没有就用主站用户 id 建号，再 `POST /api/auth/dsd-bind` 记下绑定。
+2. 否则用浏览器带来的 `play_site_token` 调主站 `GET /api/auth/me`。主站要返回已绑定的 DSD 用户 id。还没有账号时这次访问不建号。
 3. 桥接用只有自己知道的密码向 DSD 换会话，种下 cookie `cloud_dsh`（HttpOnly，4 小时，不设 Domain）。
 4. 最终没有主站登录态时，页面提示「请登录」，约 1.2 秒后当前窗口打开 `{主站}/login?from=cloud-dsh&redirect={当前地址}`。
 
@@ -96,14 +96,14 @@ pnpm sandbox-run -- --user alice --timeout 30s -- node script.js
 
 ## 应用
 
-`apps/` 里带 `app.json` 且有 `kind` 的目录才是 app。新建会话默认用 `kind` 为 `base` 的那一个。
+`apps/` 里带 `cd-app.json` 且有 `kind` 的目录才是 app。新建会话默认用 `kind` 为 `base` 的那一个。
 
 | 目录 | 说明 |
 | --- | --- |
 | `apps/base` | 基础助手，也是其他 app 的模板 |
 | `apps/rag-blank` | 继承 base，只改启动提示语 |
 
-没有 `app.json` 的依赖插件不会出现在选择里。安装走 DSH 已有的会话插件机制，装进该用户已有的实例。本服务不代建会话。
+没有 `cd-app.json` 的依赖插件不会出现在选择里。安装走 DSH 已有的会话插件机制，装进该用户已有的实例。本服务不代建会话。
 
 ## Docker
 

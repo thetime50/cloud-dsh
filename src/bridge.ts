@@ -8,6 +8,17 @@ const USER_RE = /^[A-Za-z0-9_-]+$/
 const COOKIE = 'cloud_dsh'
 const COOKIE_MAX_AGE = 4 * 60 * 60
 
+export const sites = {
+  dev: {
+    playOrigin: 'https://xxk.yy.com',
+    dshOrigin: 'https://dsh.xxk.yy.com',
+  },
+  prod: {
+    playOrigin: 'https://xx.yy.com',
+    dshOrigin: 'https://dsh.xx.yy.com',
+  },
+}
+
 export type BridgeOptions = {
   playSiteUrl: string
   dsdUrl: string
@@ -64,21 +75,14 @@ async function handle(req: IncomingMessage, res: ServerResponse, options: Bridge
     loginRequired(req, res, options.publicOrigin)
     return
   }
-  const dsdUser = me.dsdUser || ''
-  const name = dsdUser || me.id
+  const name = me.dsdUser
+  if (!name) {
+    sendJson(res, 502, { ok: false, error: '还没有 DSD 账号' })
+    return
+  }
   if (!USER_RE.test(name)) {
     sendJson(res, 502, { ok: false, error: '用户名不能建 DSD 账号' })
     return
-  }
-  if (!dsdUser) {
-    const password = loadSecret(options.secretsFile, name) || newPassword()
-    saveSecret(options.secretsFile, name, password)
-    await users.add(name, password)
-    const bound = await playSiteBind(options.playSiteUrl, play, name)
-    if (!bound) {
-      sendJson(res, 502, { ok: false, error: '主站没有记下绑定' })
-      return
-    }
   }
   const password = loadSecret(options.secretsFile, name)
   if (!password) {
@@ -217,18 +221,6 @@ async function playSiteMe(playSiteUrl: string, token: string): Promise<Me | null
   return { id, dsdUser: data.user?.dsdUser || '' }
 }
 
-async function playSiteBind(playSiteUrl: string, token: string, dsdUser: string): Promise<boolean> {
-  const response = await fetch(`${playSiteUrl}/api/auth/dsd-bind`, {
-    method: 'POST',
-    headers: {
-      cookie: `play_site_token=${token}`,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({ dsdUser }),
-  })
-  return response.ok
-}
-
 async function proxy(req: IncomingMessage, res: ServerResponse, dsdUrl: string, token: string): Promise<void> {
   const target = new URL(req.url || '/', dsdUrl)
   const headers = new Headers()
@@ -327,7 +319,7 @@ if (process.argv[1] && process.argv[1].endsWith('bridge.ts')) {
   const bridge = await startBridge({
     playSiteUrl: process.env.CLOUD_DSH_PLAY_SITE_URL || 'http://127.0.0.1:3000',
     dsdUrl: process.env.CLOUD_DSH_DSD_URL || 'http://127.0.0.1:3100',
-    publicOrigin: process.env.CLOUD_DSH_PLAY_SITE_ORIGIN || 'http://xx.yy.com',
+    publicOrigin: process.env.CLOUD_DSH_PLAY_SITE_ORIGIN || sites.prod.playOrigin,
     bridgeToken: process.env.CLOUD_DSH_BRIDGE_TOKEN || '',
     secretsFile: process.env.CLOUD_DSH_SECRETS || 'bridge-secrets.json',
     host: process.env.CLOUD_DSH_HOST || '127.0.0.1',
